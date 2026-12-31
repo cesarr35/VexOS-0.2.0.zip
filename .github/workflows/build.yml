@@ -1,0 +1,49 @@
+
+name: Build VexOS 0.2.0 Frost
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract VexOS project
+        run: |
+          unzip -q VexOS-0.2.0-Frost.zip -d extracted
+
+      - name: Find and build project
+        run: |
+          PROJECT_DIR=$(dirname "$(find extracted -type f -name gradlew -print -quit)")
+
+          if [ "$PROJECT_DIR" = "extracted" ] || [ ! -f "$PROJECT_DIR/gradlew" ]; then
+            echo "ERROR: gradlew not found in ZIP!"
+            exit 1
+          fi
+
+          chmod +x "$PROJECT_DIR/gradlew"
+          cd "$PROJECT_DIR"
+          ./gradlew assembleDebug
+
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp app/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/dist/"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VexOS-0.2.0-Frost
+          path: dist/*.apk
+          if-no-files-found: error
